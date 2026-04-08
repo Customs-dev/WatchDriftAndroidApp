@@ -6,20 +6,60 @@
     <string name="tab_history">Historie</string>
 
     <string name="capture_title">Vyfotit ciferník</string>
-    <string name="capture_subtitle">Integrace CameraX bude dopojena v dalším kroku.</string>
+    <string name="capture_subtitle">Pořiďte snímek ciferníku a aplikace uloží lokální EXIF i primární timestamp aplikace.</string>
     <string name="capture_action">Vyfotit</string>
+    <string name="capture_permission_message">Aplikace potřebuje oprávnění ke kameře, aby mohla pořídit snímek ciferníku.</string>
+    <string name="capture_permission_action">Povolit kameru</string>
+    <string name="capture_camera_loading">Inicializuji kameru…</string>
+    <string name="capture_in_progress">Probíhá focení…</string>
+    <string name="capture_error_prefix">Chyba při focení nebo čtení metadat:</string>
+    <string name="capture_whatsapp_notice">WhatsApp stripuje EXIF, proto bude pro další kroky rozhodující app timestamp, ne metadata obrázku.</string>
+    <string name="capture_action_clear">Smazat poslední snímek</string>
+    <string name="capture_metadata_title">Metadata posledního snímku</string>
+    <string name="capture_metadata_file">Soubor: </string>
+    <string name="capture_metadata_app_timestamp">Primární timestamp (ms): </string>
+    <string name="capture_metadata_app_timestamp_iso">Primární timestamp UTC: </string>
+    <string name="capture_metadata_timezone">Časové pásmo zařízení: </string>
+    <string name="capture_metadata_exif_original">EXIF DateTimeOriginal: </string>
+    <string name="capture_metadata_exif_datetime">EXIF DateTime: </string>
+    <string name="capture_metadata_exif_timestamp">EXIF timestamp (ms): </string>
+    <string name="capture_metadata_orientation">EXIF orientace: </string>
+    <string name="capture_metadata_source">Zdroj pravdy: </string>
+    <string name="capture_metadata_not_available">Nedostupné</string>
+    <string name="capture_preview_missing">Náhled posledního snímku není dostupný.</string>
+    <string name="capture_preview_content_description">Náhled posledního snímku ciferníku</string>
 
     <string name="send_title">Odeslat do WhatsAppu</string>
-    <string name="send_subtitle">Náhled obrázku a odeslání budou dopojeny v integrační fázi.</string>
+    <string name="send_subtitle">Použijte poslední pořízený snímek a textový payload s primárním timestampem aplikace.</string>
     <string name="send_action">Odeslat</string>
     <string name="whatsapp_chooser_title">Odeslat do WhatsAppu</string>
+    <string name="send_missing_capture">Nejdříve pořiďte snímek ciferníku na kartě Zachytit.</string>
+    <string name="send_missing_file">Soubor posledního snímku už není v úložišti dostupný.</string>
+    <string name="send_payload_title">Připravený text pro WhatsApp</string>
+    <string name="send_status_success">Intent pro WhatsApp byl odeslán.</string>
+    <string name="send_status_error_prefix">Odeslání se nezdařilo: </string>
 
     <string name="result_title">Zpracovat výsledek odchylky</string>
     <string name="result_input_label">Vložte odpověď z WhatsAppu</string>
     <string name="result_action_parse">Zpracovat</string>
+    <string name="result_action_parse_save">Zpracovat a uložit</string>
     <string name="result_default_no_data">Zatím nejsou k dispozici žádná zpracovaná data.</string>
     <string name="result_parse_error">Vstup se nepodařilo zpracovat.</string>
+    <string name="result_saved">Měření bylo uloženo do historie.</string>
+    <string name="result_capture_missing_notice">Není dostupný poslední snímek. Výsledek lze zpracovat, ale nebude navázán na capture metadata.</string>
+    <string name="result_capture_context_title">Kontext posledního snímku</string>
+    <string name="result_capture_context_file">Soubor: </string>
+    <string name="result_capture_context_timestamp">Capture timestamp (ms): </string>
 
     <string name="history_title">Historie měření</string>
-    <string name="history_subtitle">Seznam historie nad Room databází bude implementován v dalším kroku.</string>
+    <string name="history_subtitle">Přehled uložených výsledků odchylky.</string>
+    <string name="history_empty">Historie je zatím prázdná.</string>
+    <string name="history_clear_all">Vymazat historii</string>
+    <string name="history_trend_title">Mini trend (posledních %1$d měření)</string>
+    <string name="history_trend_summary">Vzorky: %1$d | Průměrná absolutní odchylka: %2$s s | Poslední: %3$d s (%4$s)</string>
+    <string name="history_trend_legend">Červená = hodinky napřed, zelená = hodinky pozadu, šedá = přesně.</string>
+    <string name="history_trend_unknown">Neznámé</string>
+    <string name="history_trend_badge_improving">Trend: Zlepšuje se</string>
+    <string name="history_trend_badge_worsening">Trend: Zhoršuje se</string>
+    <string name="history_trend_badge_stable">Trend: Stabilní</string>
 </resources>

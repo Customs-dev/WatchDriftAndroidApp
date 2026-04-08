@@ -3,6 +3,7 @@ package com.watchdrift
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.viewModels
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -19,16 +20,29 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.compose.ui.res.stringResource
+import com.watchdrift.domain.CaptureMetadata
+import com.watchdrift.domain.DriftResult
+import com.watchdrift.domain.MeasurementRecord
 import com.watchdrift.ui.CaptureScreen
 import com.watchdrift.ui.HistoryScreen
 import com.watchdrift.ui.ResultScreen
 import com.watchdrift.ui.SendScreen
 
 class MainActivity : ComponentActivity() {
+    private val captureSessionViewModel: CaptureSessionViewModel by viewModels()
+    private val measurementHistoryViewModel: MeasurementHistoryViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            WatchDriftApp()
+            WatchDriftApp(
+                lastCaptureMetadata = captureSessionViewModel.lastCaptureMetadata,
+                onCaptureSaved = captureSessionViewModel::saveCapture,
+                onCaptureCleared = captureSessionViewModel::clearCapture,
+                measurements = measurementHistoryViewModel.measurements,
+                onMeasurementAdded = measurementHistoryViewModel::addMeasurement,
+                onMeasurementsCleared = measurementHistoryViewModel::clearAll
+            )
         }
     }
 }
@@ -39,7 +53,14 @@ private data class TabDestination(
 )
 
 @Composable
-private fun WatchDriftApp() {
+private fun WatchDriftApp(
+    lastCaptureMetadata: CaptureMetadata?,
+    onCaptureSaved: (CaptureMetadata) -> Unit,
+    onCaptureCleared: () -> Unit,
+    measurements: List<MeasurementRecord>,
+    onMeasurementAdded: (DriftResult, String, CaptureMetadata?) -> Unit,
+    onMeasurementsCleared: () -> Unit
+) {
     val navController = rememberNavController()
     val tabs = listOf(
         TabDestination(route = "capture", labelRes = R.string.tab_capture),
@@ -79,10 +100,28 @@ private fun WatchDriftApp() {
             startDestination = "capture",
             modifier = Modifier.padding(innerPadding)
         ) {
-            composable("capture") { CaptureScreen() }
-            composable("send") { SendScreen() }
-            composable("result") { ResultScreen() }
-            composable("history") { HistoryScreen() }
+            composable("capture") {
+                CaptureScreen(
+                    lastCaptureMetadata = lastCaptureMetadata,
+                    onCaptureSaved = onCaptureSaved,
+                    onCaptureCleared = onCaptureCleared
+                )
+            }
+            composable("send") {
+                SendScreen(lastCaptureMetadata = lastCaptureMetadata)
+            }
+            composable("result") {
+                ResultScreen(
+                    lastCaptureMetadata = lastCaptureMetadata,
+                    onMeasurementAdded = onMeasurementAdded
+                )
+            }
+            composable("history") {
+                HistoryScreen(
+                    measurements = measurements,
+                    onClearAll = onMeasurementsCleared
+                )
+            }
         }
     }
 }
