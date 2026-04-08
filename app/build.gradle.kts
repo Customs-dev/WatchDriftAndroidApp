@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -7,6 +9,16 @@ plugins {
 android {
     namespace = "com.watchdrift"
     compileSdk = 35
+
+    val signingProperties = Properties()
+    val signingPropertiesFile = rootProject.file("signing.properties")
+    val hasSigningProperties = signingPropertiesFile.exists()
+
+    if (hasSigningProperties) {
+        signingPropertiesFile.inputStream().use { input ->
+            signingProperties.load(input)
+        }
+    }
 
     defaultConfig {
         applicationId = "com.watchdrift"
@@ -18,9 +30,23 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (hasSigningProperties) {
+            create("release") {
+                storeFile = rootProject.file(signingProperties.getProperty("storeFile"))
+                storePassword = signingProperties.getProperty("storePassword")
+                keyAlias = signingProperties.getProperty("keyAlias")
+                keyPassword = signingProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (hasSigningProperties) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

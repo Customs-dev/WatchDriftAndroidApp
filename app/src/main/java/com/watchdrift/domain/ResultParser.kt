@@ -12,17 +12,40 @@ data class DriftResult(
 }
 
 object ResultParser {
-    private val watchRegex = Regex("(?:Čas na hodinkách|Cas na hodinkach):\\s*([0-2]\\d:[0-5]\\d:[0-5]\\d)", RegexOption.IGNORE_CASE)
-    private val refRegex = Regex("(?:Přesný čas|Presny cas):\\s*([0-2]\\d:[0-5]\\d:[0-5]\\d)", RegexOption.IGNORE_CASE)
-    private val deltaRegex = Regex("Odchylka:\\s*([+-]?\\d+)\\s*sekund", RegexOption.IGNORE_CASE)
+    // Regex patterns that handle emoji prefixes, parentheses, asterisks, and various formats
+    // Watch time: more flexible to catch HH:MM:SS anywhere
+    private val watchRegex = Regex(
+        "(?:Čas na hodinkách|Cas na hodinkach|Watch time|čas na hodinách)\\s*[:\\-=]+\\s*\\**\\s*([0-2]?\\d:[0-5]\\d:[0-5]\\d)\\**",
+        RegexOption.IGNORE_CASE
+    )
+    
+    // Reference time (often with "(foto)" or similar annotation)
+    private val refRegex = Regex(
+        "(?:Přesný čas|Presny cas|Precise time|přesný čas|exact time)\\s*(?:\\([^)]*\\))?\\s*[:\\-=]+\\s*\\**\\s*([0-2]?\\d:[0-5]\\d:[0-5]\\d)\\**",
+        RegexOption.IGNORE_CASE
+    )
+    
+    // Delta: capture sign and number (more lenient on units)
+    private val deltaRegex = Regex(
+        "(?:Odchylka|Drift|odchylka|deviation)\\s*[:\\-=]+\\s*\\**\\s*([+\\−\\-–—]?\\d+)\\s*(?:sekund|sec|s)?\\**",
+        RegexOption.IGNORE_CASE
+    )
 
     fun parse(raw: String): DriftResult? {
         val watch = watchRegex.find(raw)?.groupValues?.getOrNull(1) ?: return null
         val reference = refRegex.find(raw)?.groupValues?.getOrNull(1) ?: return null
-        val delta = deltaRegex.find(raw)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: return null
+        val deltaStr = deltaRegex.find(raw)?.groupValues?.getOrNull(1) ?: return null
+        
+        // Convert various minus signs to standard minus for toIntOrNull
+        val normalizedDelta = deltaStr.replace(Regex("[\\−–—]"), "-")
+        val delta = normalizedDelta.toIntOrNull() ?: return null
+        
+        // Detect direction from keywords anywhere in the text
         val direction = when {
-            raw.contains("předbíhá", ignoreCase = true) || raw.contains("predbiha", ignoreCase = true) -> "Napřed"
-            raw.contains("zpožďuje", ignoreCase = true) || raw.contains("zpozduje", ignoreCase = true) -> "Pozadu"
+            raw.contains("předbíhá", ignoreCase = true) || raw.contains("predbiha", ignoreCase = true) || 
+            raw.contains("ahead", ignoreCase = true) || raw.contains("fast", ignoreCase = true) -> "Napřed"
+            raw.contains("zpožďuje", ignoreCase = true) || raw.contains("zpozduje", ignoreCase = true) ||
+            raw.contains("behind", ignoreCase = true) || raw.contains("slow", ignoreCase = true) -> "Pozadu"
             delta > 0 -> "Napřed"
             delta < 0 -> "Pozadu"
             else -> "Přesně"

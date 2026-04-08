@@ -4,13 +4,31 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Modifier
 import androidx.annotation.StringRes
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -49,7 +67,9 @@ class MainActivity : ComponentActivity() {
 
 private data class TabDestination(
     val route: String,
-    @StringRes val labelRes: Int
+    @StringRes val labelRes: Int,
+    @StringRes val descRes: Int,
+    val stepNumber: Int
 )
 
 @Composable
@@ -63,36 +83,27 @@ private fun WatchDriftApp(
 ) {
     val navController = rememberNavController()
     val tabs = listOf(
-        TabDestination(route = "capture", labelRes = R.string.tab_capture),
-        TabDestination(route = "send", labelRes = R.string.tab_send),
-        TabDestination(route = "result", labelRes = R.string.tab_result),
-        TabDestination(route = "history", labelRes = R.string.tab_history)
+        TabDestination(route = "capture", labelRes = R.string.tab_capture, descRes = R.string.tab_capture_desc, stepNumber = 1),
+        TabDestination(route = "send", labelRes = R.string.tab_send, descRes = R.string.tab_send_desc, stepNumber = 2),
+        TabDestination(route = "result", labelRes = R.string.tab_result, descRes = R.string.tab_result_desc, stepNumber = 3),
+        TabDestination(route = "history", labelRes = R.string.tab_history, descRes = R.string.tab_history_desc, stepNumber = 4)
     )
 
     Scaffold(
         bottomBar = {
-            NavigationBar {
-                val navBackStackEntry by navController.currentBackStackEntryAsState()
-                val currentDestination = navBackStackEntry?.destination
-
-                tabs.forEach { tab ->
-                    val isSelected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
-                    NavigationBarItem(
-                        selected = isSelected,
-                        onClick = {
-                            navController.navigate(tab.route) {
-                                popUpTo(navController.graph.findStartDestination().id) {
-                                    saveState = true
-                                }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
-                        label = { Text(stringResource(tab.labelRes)) },
-                        icon = { Text(if (isSelected) "●" else "○") }
-                    )
+            StepProgressBar(
+                tabs = tabs,
+                currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route,
+                onTabClick = { route ->
+                    navController.navigate(route) {
+                        popUpTo(navController.graph.findStartDestination().id) {
+                            saveState = true
+                        }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
                 }
-            }
+            )
         }
     ) { innerPadding ->
         NavHost(
@@ -122,6 +133,151 @@ private fun WatchDriftApp(
                     onClearAll = onMeasurementsCleared
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun StepProgressBar(
+    tabs: List<TabDestination>,
+    currentRoute: String?,
+    onTabClick: (String) -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(12.dp),
+        color = Color.Transparent
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Progress indicator line
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.dp)
+                    .padding(horizontal = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(0.dp)
+            ) {
+                tabs.forEachIndexed { idx, tab ->
+                    val isCompleted = tabs.indexOfFirst { it.route == currentRoute }.let { currentIdx ->
+                        currentIdx >= 0 && idx < currentIdx
+                    }
+                    val isCurrent = tab.route == currentRoute
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(2.dp)
+                            .background(
+                                if (isCompleted || isCurrent)
+                                    MaterialTheme.colorScheme.primary
+                                else
+                                    MaterialTheme.colorScheme.surfaceVariant
+                            )
+                    )
+
+                    if (idx < tabs.size - 1) {
+                        Box(
+                            modifier = Modifier
+                                .width(8.dp)
+                                .height(2.dp)
+                        )
+                    }
+                }
+            }
+
+            // Step buttons
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                tabs.forEach { tab ->
+                    StepButton(
+                        tab = tab,
+                        isActive = tab.route == currentRoute,
+                        onClick = { onTabClick(tab.route) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StepButton(
+    tab: TabDestination,
+    isActive: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier.clip(MaterialTheme.shapes.medium),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isActive)
+                MaterialTheme.colorScheme.primaryContainer
+            else
+                MaterialTheme.colorScheme.surface,
+            contentColor = if (isActive)
+                MaterialTheme.colorScheme.onPrimaryContainer
+            else
+                MaterialTheme.colorScheme.onSurface
+        ),
+        onClick = onClick
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (isActive)
+                            MaterialTheme.colorScheme.primary
+                        else
+                            MaterialTheme.colorScheme.surfaceVariant
+                    ),
+                contentAlignment = androidx.compose.ui.Alignment.Center
+            ) {
+                Text(
+                    text = tab.stepNumber.toString(),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (isActive)
+                        MaterialTheme.colorScheme.onPrimary
+                    else
+                        MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+            }
+
+            Text(
+                text = stringResource(tab.labelRes),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Text(
+                text = stringResource(tab.descRes),
+                fontSize = 9.sp,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                modifier = Modifier.fillMaxWidth(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

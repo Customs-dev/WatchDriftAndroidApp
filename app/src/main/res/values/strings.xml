@@ -1,9 +1,13 @@
 <resources>
     <string name="app_name">Watch Drift</string>
     <string name="tab_capture">Zachytit</string>
+    <string name="tab_capture_desc">Vyfotit ciferník</string>
     <string name="tab_send">Odeslat</string>
+    <string name="tab_send_desc">Odeslat do WhatsAppu</string>
     <string name="tab_result">Výsledek</string>
+    <string name="tab_result_desc">Zpracovat odpověď</string>
     <string name="tab_history">Historie</string>
+    <string name="tab_history_desc">Zobrazit statistiku</string>
 
     <string name="capture_title">Vyfotit ciferník</string>
     <string name="capture_subtitle">Pořiďte snímek ciferníku a aplikace uloží lokální EXIF i primární timestamp aplikace.</string>
@@ -43,9 +47,13 @@
     <string name="result_input_label">Vložte odpověď z WhatsAppu</string>
     <string name="result_action_parse">Zpracovat</string>
     <string name="result_action_parse_save">Zpracovat a uložit</string>
+    <string name="result_action_paste">Vložit výsledek</string>
     <string name="result_default_no_data">Zatím nejsou k dispozici žádná zpracovaná data.</string>
     <string name="result_parse_error">Vstup se nepodařilo zpracovat.</string>
     <string name="result_saved">Měření bylo uloženo do historie.</string>
+    <string name="result_paste_success">Text ze schránky byl vložen.</string>
+    <string name="result_paste_empty">Schránka je prázdná.</string>
+    <string name="result_paste_not_text">Ve schránce není použitelný text.</string>
     <string name="result_capture_missing_notice">Není dostupný poslední snímek. Výsledek lze zpracovat, ale nebude navázán na capture metadata.</string>
     <string name="result_capture_context_title">Kontext posledního snímku</string>
     <string name="result_capture_context_file">Soubor: </string>

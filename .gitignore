@@ -15,6 +15,10 @@
 .externalNativeBuild
 .cxx
 
+# Signing secrets and keystore
+signing.properties
+keystore/
+
 # Android generated binaries
 *.apk
 *.aab

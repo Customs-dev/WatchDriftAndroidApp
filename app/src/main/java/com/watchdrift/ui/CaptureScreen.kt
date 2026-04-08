@@ -3,9 +3,15 @@ package com.watchdrift.ui
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.hardware.camera2.CameraCharacteristics
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.camera2.interop.Camera2CameraInfo
+import androidx.camera.camera2.interop.ExperimentalCamera2Interop
+import androidx.camera.core.Camera
+import androidx.camera.core.CameraInfo
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
@@ -14,13 +20,17 @@ import androidx.camera.view.PreviewView
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.DisposableEffect
@@ -75,6 +85,9 @@ fun CaptureScreen(
     var cameraReady by remember { mutableStateOf(false) }
     var isCapturing by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var camera by remember { mutableStateOf<Camera?>(null) }
+    var availableCameras by remember { mutableStateOf<List<CameraOption>>(emptyList()) }
+    var selectedCameraIndex by remember { mutableStateOf(0) }
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -89,7 +102,7 @@ fun CaptureScreen(
         }
     }
 
-    DisposableEffect(hasPermission, lifecycleOwner, previewView, imageCapture) {
+    DisposableEffect(hasPermission, lifecycleOwner, previewView, imageCapture, selectedCameraIndex) {
         if (!hasPermission) {
             onDispose { }
         } else {
@@ -98,14 +111,31 @@ fun CaptureScreen(
             val bindCameraRunnable = Runnable {
                 runCatching {
                     val cameraProvider = cameraProviderFuture.get()
+                    val options = buildCameraOptions(cameraProvider)
+                    availableCameras = options
                     val preview = Preview.Builder().build().apply {
                         setSurfaceProvider(previewView.surfaceProvider)
                     }
+                    val targetId = options.getOrNull(selectedCameraIndex)?.cameraId
+                    val selector = if (targetId != null && options.size > 1) {
+                        CameraSelector.Builder()
+                            .addCameraFilter { infos ->
+                                val filtered = infos.filter {
+                                    runCatching {
+                                        Camera2CameraInfo.from(it).cameraId == targetId
+                                    }.getOrDefault(false)
+                                }.toMutableList()
+                                filtered.ifEmpty { infos.toMutableList() }
+                            }
+                            .build()
+                    } else {
+                        CameraSelector.DEFAULT_BACK_CAMERA
+                    }
 
                     cameraProvider.unbindAll()
-                    cameraProvider.bindToLifecycle(
+                    camera = cameraProvider.bindToLifecycle(
                         lifecycleOwner,
-                        CameraSelector.DEFAULT_BACK_CAMERA,
+                        selector,
                         preview,
                         imageCapture
                     )
@@ -122,6 +152,7 @@ fun CaptureScreen(
 
             onDispose {
                 cameraReady = false
+                camera = null
                 if (cameraProviderFuture.isDone) {
                     runCatching {
                         cameraProviderFuture.get().unbindAll()
@@ -133,7 +164,8 @@ fun CaptureScreen(
 
     Column(
         modifier = Modifier
-            .fillMaxSize()
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -142,12 +174,30 @@ fun CaptureScreen(
         Text(text = stringResource(R.string.capture_subtitle))
 
         if (hasPermission) {
-            Box(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(260.dp)
+                    .clip(RoundedCornerShape(12.dp))
+            ) {
                 AndroidView(
                     factory = { previewView },
+                    update = { view ->
+                        val cameraRef = camera
+                        view.setOnTouchListener { v, event ->
+                            if (event.action == android.view.MotionEvent.ACTION_UP) {
+                                val factory = view.meteringPointFactory
+                                val point = factory.createPoint(event.x, event.y)
+                                val action = FocusMeteringAction.Builder(point).build()
+                                cameraRef?.cameraControl?.startFocusAndMetering(action)
+                                v.performClick()
+                            }
+                            true
+                        }
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(320.dp)
+                        .height(260.dp)
                 )
             }
 
@@ -155,7 +205,27 @@ fun CaptureScreen(
                 Text(text = cameraLoadingMessage)
             }
 
-            Text(text = stringResource(R.string.capture_whatsapp_notice))
+            if (availableCameras.size > 1) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+                ) {
+                    availableCameras.forEachIndexed { idx, option ->
+                        FilterChip(
+                            selected = selectedCameraIndex == idx,
+                            onClick = { selectedCameraIndex = idx },
+                            label = { Text(option.label) }
+                        )
+                    }
+                }
+            }
+
+            Text(
+                text = stringResource(R.string.capture_whatsapp_notice),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth()
+            )
 
             val previewMetadata = lastCaptureMetadata
             if (previewMetadata != null && File(previewMetadata.filePath).exists()) {
@@ -268,6 +338,38 @@ private fun CaptureMetadataCard(metadata: CaptureMetadata) {
 @Composable
 private fun MetadataLine(label: String, value: String) {
     Text(text = "$label$value")
+}
+
+private data class CameraOption(val cameraId: String, val label: String)
+
+private fun buildCameraOptions(cameraProvider: ProcessCameraProvider): List<CameraOption> {
+    val backCameras = cameraProvider.availableCameraInfos
+        .filter { info ->
+            runCatching {
+                Camera2CameraInfo.from(info).getCameraCharacteristic(
+                    CameraCharacteristics.LENS_FACING
+                ) == CameraCharacteristics.LENS_FACING_BACK
+            }.getOrDefault(false)
+        }
+        .mapNotNull { info ->
+            runCatching {
+                val cam2 = Camera2CameraInfo.from(info)
+                val fl = cam2.getCameraCharacteristic(
+                    CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS
+                )?.firstOrNull() ?: 0f
+                Triple(cam2.cameraId, fl, info)
+            }.getOrNull()
+        }
+        .sortedBy { (_, fl, _) -> fl }
+    return backCameras.mapIndexed { idx, (id, _, _) ->
+        val label = when {
+            backCameras.size == 1 -> "Hlavní"
+            idx == 0 -> "Širokoúhlý"
+            idx == backCameras.lastIndex && backCameras.size > 2 -> "Zoom"
+            else -> "Hlavní"
+        }
+        CameraOption(id, label)
+    }
 }
 
 private fun isCameraPermissionGranted(context: Context): Boolean {
