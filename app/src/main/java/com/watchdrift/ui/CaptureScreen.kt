@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.hardware.camera2.CameraCharacteristics
+import android.media.MediaActionSound
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.camera2.interop.Camera2CameraInfo
@@ -79,6 +80,7 @@ fun CaptureScreen(
             .build()
     }
     val cameraExecutor = remember { Executors.newSingleThreadExecutor() }
+    val shutterSound = remember { MediaActionSound().also { it.load(MediaActionSound.SHUTTER_CLICK) } }
     var hasPermission by remember {
         mutableStateOf(isCameraPermissionGranted(context))
     }
@@ -100,6 +102,10 @@ fun CaptureScreen(
         onDispose {
             cameraExecutor.shutdown()
         }
+    }
+
+    DisposableEffect(shutterSound) {
+        onDispose { shutterSound.release() }
     }
 
     DisposableEffect(hasPermission, lifecycleOwner, previewView, imageCapture, selectedCameraIndex) {
@@ -227,20 +233,14 @@ fun CaptureScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            val previewMetadata = lastCaptureMetadata
-            if (previewMetadata != null && File(previewMetadata.filePath).exists()) {
-                ImageFilePreview(
-                    filePath = previewMetadata.filePath,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-
+            // Vyfotit button first, THEN preview of last photo below
             Button(
                 onClick = {
                     takePhoto(
                         context = context,
                         imageCapture = imageCapture,
                         cameraExecutor = cameraExecutor,
+                        shutterSound = shutterSound,
                         onCaptureStarted = {
                             isCapturing = true
                             errorMessage = null
@@ -256,19 +256,24 @@ fun CaptureScreen(
                     )
                 },
                 enabled = cameraReady && !isCapturing,
-                modifier = Modifier.padding(top = 8.dp)
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    if (isCapturing) {
-                        stringResource(R.string.capture_in_progress)
-                    } else {
-                        stringResource(R.string.capture_action)
-                    }
+                    if (isCapturing) stringResource(R.string.capture_in_progress)
+                    else stringResource(R.string.capture_action)
                 )
             }
 
-            if (lastCaptureMetadata != null) {
-                Button(onClick = onCaptureCleared) {
+            val previewMetadata = lastCaptureMetadata
+            if (previewMetadata != null && File(previewMetadata.filePath).exists()) {
+                ImageFilePreview(
+                    filePath = previewMetadata.filePath,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Button(
+                    onClick = onCaptureCleared,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Text(stringResource(R.string.capture_action_clear))
                 }
             }
@@ -383,6 +388,7 @@ private fun takePhoto(
     context: Context,
     imageCapture: ImageCapture,
     cameraExecutor: ExecutorService,
+    shutterSound: MediaActionSound,
     onCaptureStarted: () -> Unit,
     onCaptureFinished: (Result<CaptureMetadata>) -> Unit
 ) {
@@ -391,6 +397,7 @@ private fun takePhoto(
     val outputOptions = ImageCapture.OutputFileOptions.Builder(outputFile).build()
 
     onCaptureStarted()
+    shutterSound.play(MediaActionSound.SHUTTER_CLICK)
     imageCapture.takePicture(
         outputOptions,
         cameraExecutor,
