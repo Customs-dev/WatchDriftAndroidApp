@@ -1,0 +1,25 @@
+<resources>
+    <string name="app_name">Watch Drift</string>
+    <string name="tab_capture">Zachytit</string>
+    <string name="tab_send">Odeslat</string>
+    <string name="tab_result">Výsledek</string>
+    <string name="tab_history">Historie</string>
+
+    <string name="capture_title">Vyfotit ciferník</string>
+    <string name="capture_subtitle">Integrace CameraX bude dopojena v dalším kroku.</string>
+    <string name="capture_action">Vyfotit</string>
+
+    <string name="send_title">Odeslat do WhatsAppu</string>
+    <string name="send_subtitle">Náhled obrázku a odeslání budou dopojeny v integrační fázi.</string>
+    <string name="send_action">Odeslat</string>
+    <string name="whatsapp_chooser_title">Odeslat do WhatsAppu</string>
+
+    <string name="result_title">Zpracovat výsledek odchylky</string>
+    <string name="result_input_label">Vložte odpověď z WhatsAppu</string>
+    <string name="result_action_parse">Zpracovat</string>
+    <string name="result_default_no_data">Zatím nejsou k dispozici žádná zpracovaná data.</string>
+    <string name="result_parse_error">Vstup se nepodařilo zpracovat.</string>
+
+    <string name="history_title">Historie měření</string>
+    <string name="history_subtitle">Seznam historie nad Room databází bude implementován v dalším kroku.</string>
+</resources>
