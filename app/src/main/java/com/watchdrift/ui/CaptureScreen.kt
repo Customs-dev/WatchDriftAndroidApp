@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -60,7 +61,8 @@ import java.util.concurrent.Executors
 fun CaptureScreen(
     lastCaptureMetadata: CaptureMetadata?,
     onCaptureSaved: (CaptureMetadata) -> Unit,
-    onCaptureCleared: () -> Unit
+    onCaptureCleared: () -> Unit,
+    onNavigateToSend: () -> Unit
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -270,11 +272,22 @@ fun CaptureScreen(
                     filePath = previewMetadata.filePath,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Button(
-                    onClick = onCaptureCleared,
-                    modifier = Modifier.fillMaxWidth()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(stringResource(R.string.capture_action_clear))
+                    Button(
+                        onClick = onNavigateToSend,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(stringResource(R.string.capture_action_resend))
+                    }
+                    Button(
+                        onClick = onCaptureCleared,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(stringResource(R.string.capture_action_clear))
+                    }
                 }
             }
         } else {

@@ -1,5 +1,9 @@
 package com.watchdrift.ui
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,16 +21,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.watchdrift.R
 import com.watchdrift.domain.CaptureMetadata
 import com.watchdrift.domain.DriftResult
 import com.watchdrift.domain.ResultParser
-import com.watchdrift.domain.SharePayloadBuilder
+import com.watchdrift.integration.NotificationHelper
 import com.watchdrift.integration.OpenClawApiClient
 import kotlinx.coroutines.launch
 import java.io.File
+import java.net.SocketException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.ceil
 
 @Composable
@@ -35,17 +47,26 @@ fun SendScreen(
     onMeasurementAdded: (DriftResult, String, CaptureMetadata?) -> Unit,
     onApiRawResponse: (String) -> Unit
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var sendStatus by remember { mutableStateOf<String?>(null) }
     var rawApiResponse by remember { mutableStateOf("") }
     var parsedSummary by remember { mutableStateOf<String?>(null) }
     var isSending by remember { mutableStateOf(false) }
 
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+        onResult = { }
+    )
+
     val sendSuccessText = stringResource(R.string.send_status_success)
     val sendingText = stringResource(R.string.send_status_sending)
     val imageIncludedTemplate = stringResource(R.string.send_status_image_included)
     val autoSavedText = stringResource(R.string.send_status_auto_saved)
     val parseLaterText = stringResource(R.string.send_status_parse_later)
+    val notificationSuccessTitle = stringResource(R.string.send_notification_title_success)
+    val notificationErrorTitle = stringResource(R.string.send_notification_title_error)
+    val sendTlsTemplate = stringResource(R.string.send_status_tls)
 
     Column(
         modifier = Modifier
@@ -61,8 +82,11 @@ fun SendScreen(
             Text(text = stringResource(R.string.send_missing_capture))
         } else {
             val imageFile = File(lastCaptureMetadata.filePath)
-            val payload = SharePayloadBuilder.buildApiPrompt()
+            val captureTime = formatCaptureTime(lastCaptureMetadata)
             val sendErrorPrefix = stringResource(R.string.send_status_error_prefix)
+            val sendTimeoutText = stringResource(R.string.send_status_timeout)
+            val sendDnsText = stringResource(R.string.send_status_dns)
+            val sendConnectionAbortText = stringResource(R.string.send_status_connection_abort)
 
             ImageFilePreview(
                 filePath = lastCaptureMetadata.filePath,
@@ -77,12 +101,18 @@ fun SendScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(text = stringResource(R.string.send_payload_title), style = MaterialTheme.typography.titleMedium)
-                    Text(text = payload)
+                    Text(text = captureTime)
                 }
             }
 
             Button(
                 onClick = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                    ) {
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+
                     scope.launch {
                         isSending = true
                         sendStatus = sendingText
@@ -92,7 +122,7 @@ fun SendScreen(
                         val estimatedBase64Kb = (estimatedBase64Bytes / 1024L).coerceAtLeast(1L)
                         val imageIncludedText = imageIncludedTemplate.format(estimatedBase64Kb)
 
-                        sendStatus = OpenClawApiClient.requestDrift(payload, imageFile).fold(
+                        sendStatus = OpenClawApiClient.requestDrift(imageFile, captureTime).fold(
                             onSuccess = { response ->
                                 rawApiResponse = response
                                 onApiRawResponse(response)
@@ -107,8 +137,25 @@ fun SendScreen(
                                     "$sendSuccessText $imageIncludedText $parseLaterText"
                                 }
                             },
-                            onFailure = { "$sendErrorPrefix${it.localizedMessage ?: it.javaClass.simpleName}" }
+                            onFailure = {
+                                when {
+                                    it is SocketTimeoutException -> sendTimeoutText
+                                    it is UnknownHostException -> sendDnsText
+                                    it is SocketException && it.message?.contains("connection abort", ignoreCase = true) == true -> sendConnectionAbortText
+                                    it.message?.startsWith("TLS_CERT_ERROR") == true -> sendTlsTemplate.format(it.message?.removePrefix("TLS_CERT_ERROR: "))
+                                    else -> "$sendErrorPrefix${it.localizedMessage ?: it.javaClass.simpleName}"
+                                }
+                            }
                         )
+
+                        sendStatus?.let { statusMessage ->
+                            val isError = statusMessage.startsWith(sendErrorPrefix) || statusMessage == sendTimeoutText
+                            NotificationHelper.notifyResult(
+                                context = context,
+                                title = if (isError) notificationErrorTitle else notificationSuccessTitle,
+                                text = statusMessage
+                            )
+                        }
 
                         isSending = false
                     }
@@ -145,4 +192,14 @@ fun SendScreen(
             Text(text = it)
         }
     }
+}
+
+private fun formatCaptureTime(metadata: CaptureMetadata): String {
+    val exif = metadata.exifDateTimeOriginal ?: metadata.exifDateTime
+    if (exif != null && exif.length >= 19) {
+        // EXIF format: "2026:04:10 09:15:32" -> "2026-04-10T09:15:32"
+        return exif.substring(0, 10).replace(':', '-') + "T" + exif.substring(11, 19)
+    }
+    val sdf = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US)
+    return sdf.format(Date(metadata.createdAtEpochMillis))
 }

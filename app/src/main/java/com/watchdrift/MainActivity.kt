@@ -44,6 +44,7 @@ import androidx.compose.ui.res.stringResource
 import com.watchdrift.domain.CaptureMetadata
 import com.watchdrift.domain.DriftResult
 import com.watchdrift.domain.MeasurementRecord
+import com.watchdrift.integration.NotificationHelper
 import com.watchdrift.ui.CaptureScreen
 import com.watchdrift.ui.HistoryScreen
 import com.watchdrift.ui.ResultScreen
@@ -55,6 +56,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        NotificationHelper.ensureChannel(this)
         setContent {
             WatchDriftApp(
                 lastCaptureMetadata = captureSessionViewModel.lastCaptureMetadata,
@@ -119,7 +121,16 @@ private fun WatchDriftApp(
                 CaptureScreen(
                     lastCaptureMetadata = lastCaptureMetadata,
                     onCaptureSaved = onCaptureSaved,
-                    onCaptureCleared = onCaptureCleared
+                    onCaptureCleared = onCaptureCleared,
+                    onNavigateToSend = {
+                        navController.navigate("send") {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    }
                 )
             }
             composable("send") {
