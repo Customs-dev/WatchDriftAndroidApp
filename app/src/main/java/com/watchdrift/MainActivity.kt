@@ -23,6 +23,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -82,6 +85,7 @@ private fun WatchDriftApp(
     onMeasurementsCleared: () -> Unit
 ) {
     val navController = rememberNavController()
+    var lastApiRawResponse by rememberSaveable { mutableStateOf("") }
     val tabs = listOf(
         TabDestination(route = "capture", labelRes = R.string.tab_capture, descRes = R.string.tab_capture_desc, stepNumber = 1),
         TabDestination(route = "send", labelRes = R.string.tab_send, descRes = R.string.tab_send_desc, stepNumber = 2),
@@ -119,11 +123,16 @@ private fun WatchDriftApp(
                 )
             }
             composable("send") {
-                SendScreen(lastCaptureMetadata = lastCaptureMetadata)
+                SendScreen(
+                    lastCaptureMetadata = lastCaptureMetadata,
+                    onMeasurementAdded = onMeasurementAdded,
+                    onApiRawResponse = { lastApiRawResponse = it }
+                )
             }
             composable("result") {
                 ResultScreen(
                     lastCaptureMetadata = lastCaptureMetadata,
+                    initialRawText = lastApiRawResponse,
                     onMeasurementAdded = onMeasurementAdded
                 )
             }

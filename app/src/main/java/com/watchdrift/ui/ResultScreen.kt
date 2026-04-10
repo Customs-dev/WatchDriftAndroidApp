@@ -14,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,6 +32,7 @@ import com.watchdrift.domain.ResultParser
 @Composable
 fun ResultScreen(
     lastCaptureMetadata: CaptureMetadata?,
+    initialRawText: String,
     onMeasurementAdded: (DriftResult, String, CaptureMetadata?) -> Unit
 ) {
     val context = LocalContext.current
@@ -46,6 +48,12 @@ fun ResultScreen(
     val pastedText = stringResource(R.string.result_paste_success)
     val emptyClipboardText = stringResource(R.string.result_paste_empty)
     val noTextClipboardText = stringResource(R.string.result_paste_not_text)
+
+    LaunchedEffect(initialRawText) {
+        if (initialRawText.isNotBlank() && initialRawText != rawText) {
+            rawText = initialRawText
+        }
+    }
 
     Column(
         modifier = Modifier

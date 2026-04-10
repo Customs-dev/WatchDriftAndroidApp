@@ -3,7 +3,7 @@
     <string name="tab_capture">Zachytit</string>
     <string name="tab_capture_desc">Vyfotit ciferník</string>
     <string name="tab_send">Odeslat</string>
-    <string name="tab_send_desc">Odeslat do WhatsAppu</string>
+    <string name="tab_send_desc">Odeslat do OpenClaw API</string>
     <string name="tab_result">Výsledek</string>
     <string name="tab_result_desc">Zpracovat odpověď</string>
     <string name="tab_history">Historie</string>
@@ -17,7 +17,7 @@
     <string name="capture_camera_loading">Inicializuji kameru…</string>
     <string name="capture_in_progress">Probíhá focení…</string>
     <string name="capture_error_prefix">Chyba při focení nebo čtení metadat:</string>
-    <string name="capture_whatsapp_notice">WhatsApp stripuje EXIF, proto bude pro další kroky rozhodující app timestamp, ne metadata obrázku.</string>
+    <string name="capture_whatsapp_notice">Pro API drift analýzu je rozhodující app timestamp, ne EXIF metadata obrázku.</string>
     <string name="capture_action_clear">Smazat poslední snímek</string>
     <string name="capture_metadata_title">Metadata posledního snímku</string>
     <string name="capture_metadata_file">Soubor: </string>
@@ -33,18 +33,24 @@
     <string name="capture_preview_missing">Náhled posledního snímku není dostupný.</string>
     <string name="capture_preview_content_description">Náhled posledního snímku ciferníku</string>
 
-    <string name="send_title">Odeslat do WhatsAppu</string>
-    <string name="send_subtitle">Použijte poslední pořízený snímek a textový payload s primárním timestampem aplikace.</string>
+    <string name="send_title">Odeslat do OpenClaw API</string>
+    <string name="send_subtitle">Pošlete požadavek na REST API a výsledek se vrátí přímo do aplikace bez ručního kopírování.</string>
     <string name="send_action">Odeslat</string>
+    <string name="send_action_sending">Odesílám…</string>
     <string name="whatsapp_chooser_title">Odeslat do WhatsAppu</string>
     <string name="send_missing_capture">Nejdříve pořiďte snímek ciferníku na kartě Zachytit.</string>
     <string name="send_missing_file">Soubor posledního snímku už není v úložišti dostupný.</string>
-    <string name="send_payload_title">Připravený text pro WhatsApp</string>
-    <string name="send_status_success">Intent pro WhatsApp byl odeslán.</string>
+    <string name="send_payload_title">Připravený payload pro OpenClaw API</string>
+    <string name="send_status_sending">Probíhá volání OpenClaw API…</string>
+    <string name="send_status_success">OpenClaw API odpovědělo.</string>
+    <string name="send_status_image_included">Součástí požadavku byl imageFile (~%1$d KB Base64).</string>
+    <string name="send_status_auto_saved">Výsledek byl automaticky uložen do historie.</string>
+    <string name="send_status_parse_later">Nepodařilo se automaticky rozpoznat formát. Otevřete kartu Výsledek a upravte/uložte ručně.</string>
+    <string name="send_response_title">Odpověď API</string>
     <string name="send_status_error_prefix">Odeslání se nezdařilo: </string>
 
     <string name="result_title">Zpracovat výsledek odchylky</string>
-    <string name="result_input_label">Vložte odpověď z WhatsAppu</string>
+    <string name="result_input_label">Vložte nebo upravte odpověď API</string>
     <string name="result_action_parse">Zpracovat</string>
     <string name="result_action_parse_save">Zpracovat a uložit</string>
     <string name="result_action_paste">Vložit výsledek</string>
