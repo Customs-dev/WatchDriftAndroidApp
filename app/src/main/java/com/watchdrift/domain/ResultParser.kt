@@ -12,22 +12,22 @@ data class DriftResult(
 }
 
 object ResultParser {
-    // Regex patterns that handle emoji prefixes, parentheses, asterisks, and various formats
-    // Watch time: more flexible to catch HH:MM:SS anywhere
+    // Regex patterns that handle emoji prefixes, parentheses, backticks, asterisks
+    // Watch time: accept backticks and asterisks around values
     private val watchRegex = Regex(
-        "(?:Čas na hodinkách|Cas na hodinkach|Watch time|čas na hodinách)\\s*[:\\-=]+\\s*\\**\\s*([0-2]?\\d:[0-5]\\d:[0-5]\\d)\\**",
+        "(?:Čas na hodinkách|Cas na hodinkach|Watch time|čas na hodinách)\\s*[:\\-=]+\\s*[`*]*\\s*([0-2]?\\d:[0-5]\\d:[0-5]\\d)\\s*[`*]*",
         RegexOption.IGNORE_CASE
     )
     
     // Reference time (often with "(foto)" or similar annotation)
     private val refRegex = Regex(
-        "(?:Přesný čas|Presny cas|Precise time|přesný čas|exact time)\\s*(?:\\([^)]*\\))?\\s*[:\\-=]+\\s*\\**\\s*([0-2]?\\d:[0-5]\\d:[0-5]\\d)\\**",
+        "(?:Přesný čas|Presny cas|Precise time|přesný čas|exact time)\\s*(?:\\([^)]*\\))?\\s*[:\\-=]+\\s*[`*]*\\s*([0-2]?\\d:[0-5]\\d:[0-5]\\d)\\s*[`*]*",
         RegexOption.IGNORE_CASE
     )
     
-    // Delta: capture sign and number (more lenient on units)
+    // Delta: capture sign and number, handle backticks and asterisks
     private val deltaRegex = Regex(
-        "(?:Odchylka|Drift|odchylka|deviation)\\s*[:\\-=]+\\s*\\**\\s*([+\\−\\-–—]?\\d+)\\s*(?:sekund|sec|s)?\\**",
+        "(?:Odchylka|Drift|odchylka|deviation)\\s*[:\\-=]+\\s*[`*]*\\s*([+\\−\\-–—]?\\d+)\\s*[`*]*\\s*(?:sekund|sec|s)?",
         RegexOption.IGNORE_CASE
     )
 
