@@ -48,7 +48,7 @@
     <string name="send_status_auto_saved">Výsledek byl automaticky uložen do historie.</string>
     <string name="send_status_parse_later">Nepodařilo se automaticky rozpoznat formát. Otevřete kartu Výsledek a upravte/uložte ručně.</string>
     <string name="send_response_title">Odpověď API</string>
-    <string name="send_status_timeout">OpenClaw API nestihlo odpovědět do 5 minut. Server požadavek mohl zpracovat, ale odpověď dorazila pozdě. Zkuste odeslat znovu nebo ověřte výsledek na serveru.</string>
+    <string name="send_status_timeout">OpenClaw API nestihlo odpovědět do 15 minut. Server požadavek mohl zpracovat, ale odpověď dorazila pozdě. Zkuste odeslat znovu nebo ověřte výsledek na serveru.</string>
     <string name="send_status_dns">Nepodařilo se přeložit adresu serveru ani přes záložní DNS. Zkuste jinou síť (Wi-Fi/LTE).</string>
     <string name="send_status_tls">Chyba ověření TLS certifikátu serveru. Detaily: %1$s</string>
     <string name="send_status_connection_abort">Síťové spojení se přerušilo během odesílání. Aplikace zkusila požadavek jednou automaticky zopakovat. Pokud problém přetrvá, zkuste lepší připojení nebo menší snímek.</string>
@@ -56,13 +56,10 @@
     <string name="send_notification_title_success">Vyhodnocení driftu dokončeno</string>
     <string name="send_notification_title_error">Vyhodnocení driftu nedokončeno</string>
 
-    <string name="result_title">Zpracovat výsledek odchylky</string>
-    <string name="result_input_label">Odpověď API</string>
-    <string name="result_action_parse">Zpracovat</string>
-    <string name="result_action_parse_save">Zpracovat a uložit</string>
+    <string name="result_title">Poslední výsledek API</string>
+    <string name="result_input_label">Poslední odpověď API (jen pro čtení)</string>
     <string name="result_default_no_data">Zatím nejsou k dispozici žádná zpracovaná data.</string>
     <string name="result_parse_error">Vstup se nepodařilo zpracovat.</string>
-    <string name="result_saved">Měření bylo uloženo do historie.</string>
     <string name="result_auto_loaded">Poslední odpověď API byla načtena automaticky.</string>
     <string name="result_capture_missing_notice">Není dostupný poslední snímek. Výsledek lze zpracovat, ale nebude navázán na capture metadata.</string>
     <string name="result_capture_context_title">Kontext posledního snímku</string>

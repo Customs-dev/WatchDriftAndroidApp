@@ -143,8 +143,7 @@ private fun WatchDriftApp(
             composable("result") {
                 ResultScreen(
                     lastCaptureMetadata = lastCaptureMetadata,
-                    initialRawText = lastApiRawResponse,
-                    onMeasurementAdded = onMeasurementAdded
+                    initialRawText = lastApiRawResponse
                 )
             }
             composable("history") {

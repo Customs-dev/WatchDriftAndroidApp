@@ -2,6 +2,7 @@ package com.watchdrift.integration
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.util.Log
 import android.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -28,12 +29,17 @@ import javax.net.ssl.HttpsURLConnection
 import java.util.concurrent.TimeUnit
 
 object OpenClawApiClient {
+    private const val TAG = "OpenClawApiClient"
     private const val HOSTNAME = "home832.myds.me"
     private const val ENDPOINT = "https://$HOSTNAME/watch-drift"
     private const val API_KEY = "***REMOVED-API-KEY***"
-    private const val MAX_IMAGE_SIDE = 1600
-    private const val JPEG_QUALITY = 82
+    // Reduced payload profile: smaller side + stronger JPEG compression.
+    private const val MAX_IMAGE_SIDE = 1024
+    private const val JPEG_QUALITY = 70
+    private const val SUBMIT_ATTEMPTS = 2
     private const val RETRY_DELAY_MS = 2_000L
+    private const val POLL_INTERVAL_MS = 4_000L
+    private const val POLL_TIMEOUT_MS = 15 * 60 * 1000L
 
     // Known IP of home832.myds.me — fallback when DoH is also unavailable.
     private const val FALLBACK_IP = "94.112.192.194"
@@ -46,7 +52,9 @@ object OpenClawApiClient {
         OkHttpClient.Builder()
             .dns(CustomDns)
             .connectTimeout(30, TimeUnit.SECONDS)
-            .readTimeout(300, TimeUnit.SECONDS)
+            .readTimeout(45, TimeUnit.SECONDS)
+            .writeTimeout(90, TimeUnit.SECONDS)
+            .callTimeout(120, TimeUnit.SECONDS)
             .build()
     }
 
@@ -103,18 +111,25 @@ object OpenClawApiClient {
 
     suspend fun requestDrift(imageFile: File?, captureTime: String): Result<String> =
         withContext(Dispatchers.IO) {
-            val attempts = 2
             var lastError: Throwable? = null
 
-            repeat(attempts) { index ->
-                val attempt = runCatching { executeRequest(captureTime, imageFile) }
+            Log.i(
+                TAG,
+                "requestDrift start captureTime=$captureTime fileExists=${imageFile?.exists() == true} fileBytes=${imageFile?.length() ?: -1L}"
+            )
+
+            repeat(SUBMIT_ATTEMPTS) { index ->
+                Log.i(TAG, "submit attempt ${index + 1}/$SUBMIT_ATTEMPTS")
+                val attempt = runCatching { submitAndPoll(captureTime, imageFile) }
 
                 if (attempt.isSuccess) {
+                    Log.i(TAG, "request successful on submit attempt ${index + 1}")
                     return@withContext Result.success(attempt.getOrThrow())
                 }
 
                 lastError = attempt.exceptionOrNull()
-                val canRetry = index < attempts - 1 && shouldRetry(lastError)
+                Log.e(TAG, "request failed on submit attempt ${index + 1}: ${summarizeThrowable(lastError)}", lastError)
+                val canRetry = index < SUBMIT_ATTEMPTS - 1 && shouldRetry(lastError)
                 if (canRetry) delay(RETRY_DELAY_MS)
                 else return@withContext Result.failure(normalizeError(lastError))
             }
@@ -122,8 +137,40 @@ object OpenClawApiClient {
             Result.failure(normalizeError(lastError))
         }
 
-    private fun executeRequest(captureTime: String, imageFile: File?): String {
+    private suspend fun submitAndPoll(captureTime: String, imageFile: File?): String {
+        val submit = executeSubmitRequest(captureTime, imageFile)
+        val normalizedStatus = submit.status.lowercase()
+
+        if (normalizedStatus == "done") {
+            val readyReply = submit.reply?.takeIf { it.isNotBlank() }
+                ?: throw IllegalStateException("DONE_WITHOUT_REPLY")
+            return readyReply
+        }
+
+        val jobId = submit.jobId?.takeIf { it.isNotBlank() }
+            ?: throw IllegalStateException("SUBMIT_WITHOUT_JOB_ID")
+
+        return pollJobUntilDone(jobId)
+    }
+
+    private data class SubmitResponse(
+        val jobId: String?,
+        val status: String,
+        val reply: String?
+    )
+
+    private data class PollResponse(
+        val status: String,
+        val reply: String?,
+        val error: String?
+    )
+
+    private fun executeSubmitRequest(captureTime: String, imageFile: File?): SubmitResponse {
         val bodyString = buildRequestBody(captureTime, imageFile)
+        Log.i(
+            TAG,
+            "executeSubmitRequest bodyChars=${bodyString.length} hasImage=${imageFile?.exists() == true} endpoint=$ENDPOINT"
+        )
         val request = Request.Builder()
             .url(ENDPOINT)
             .header("x-api-key", API_KEY)
@@ -132,10 +179,92 @@ object OpenClawApiClient {
 
         client.newCall(request).execute().use { response ->
             val responseBody = response.body?.string().orEmpty()
+            Log.i(TAG, "executeSubmitRequest responseCode=${response.code} responseChars=${responseBody.length}")
             if (!response.isSuccessful) {
                 error("OpenClaw HTTP ${response.code}: $responseBody")
             }
-            return extractBestText(responseBody)
+
+            val json = responseBody.toJsonObjectOrNull()
+                ?: throw IllegalStateException("SUBMIT_INVALID_JSON: $responseBody")
+
+            return SubmitResponse(
+                jobId = json.stringValue("jobId"),
+                status = json.stringValue("status") ?: "pending",
+                reply = extractBestText(responseBody).takeIf { it.isNotBlank() }
+            )
+        }
+    }
+
+    private suspend fun pollJobUntilDone(jobId: String): String {
+        val pollEndpoint = "$ENDPOINT/$jobId"
+        val startedAt = System.currentTimeMillis()
+        var pollCount = 0
+
+        while (System.currentTimeMillis() - startedAt <= POLL_TIMEOUT_MS) {
+            if (pollCount > 0) delay(POLL_INTERVAL_MS)
+            pollCount++
+
+            val poll = runCatching { executePollRequest(pollEndpoint, jobId) }
+            if (poll.isFailure) {
+                val failure = poll.exceptionOrNull()
+                Log.e(TAG, "poll failed #$pollCount for jobId=$jobId: ${summarizeThrowable(failure)}", failure)
+
+                if (shouldRetry(failure)) {
+                    continue
+                }
+                throw failure ?: IllegalStateException("POLL_FAILED")
+            }
+
+            val result = poll.getOrThrow()
+            val status = result.status.lowercase()
+            Log.i(TAG, "poll #$pollCount jobId=$jobId status=$status")
+
+            when (status) {
+                "pending", "processing", "queued", "running" -> continue
+                "done", "completed", "success" -> {
+                    val reply = result.reply?.takeIf { it.isNotBlank() }
+                        ?: throw IllegalStateException("DONE_WITHOUT_REPLY")
+                    return reply
+                }
+                "error", "failed" -> {
+                    throw IllegalStateException("SERVER_ERROR: ${result.error ?: "unknown"}")
+                }
+                else -> {
+                    if (!result.reply.isNullOrBlank()) return result.reply
+                    Log.w(TAG, "poll unknown status for jobId=$jobId: $status")
+                }
+            }
+        }
+
+        throw SocketTimeoutException("poll timeout after ${POLL_TIMEOUT_MS / 1000}s waiting for jobId=$jobId")
+    }
+
+    private fun executePollRequest(pollEndpoint: String, jobId: String): PollResponse {
+        val request = Request.Builder()
+            .url(pollEndpoint)
+            .header("x-api-key", API_KEY)
+            .get()
+            .build()
+
+        client.newCall(request).execute().use { response ->
+            val responseBody = response.body?.string().orEmpty()
+            Log.i(
+                TAG,
+                "executePollRequest jobId=$jobId responseCode=${response.code} responseChars=${responseBody.length}"
+            )
+
+            if (!response.isSuccessful) {
+                error("OpenClaw HTTP ${response.code}: $responseBody")
+            }
+
+            val json = responseBody.toJsonObjectOrNull()
+                ?: throw IllegalStateException("POLL_INVALID_JSON: $responseBody")
+
+            return PollResponse(
+                status = json.stringValue("status") ?: "pending",
+                reply = extractBestText(responseBody).takeIf { it.isNotBlank() },
+                error = json.stringValue("error")
+            )
         }
     }
 
@@ -147,7 +276,7 @@ object OpenClawApiClient {
 
     private fun normalizeError(error: Throwable?): Throwable = when {
         error is SocketTimeoutException ->
-            SocketTimeoutException("timeout after 300s waiting for OpenClaw response")
+            SocketTimeoutException("timeout after ${POLL_TIMEOUT_MS / 1000}s waiting for OpenClaw response")
         error is UnknownHostException ->
             UnknownHostException("Unable to resolve host: $HOSTNAME")
         else -> error ?: IllegalStateException("OpenClaw request failed")
@@ -169,6 +298,10 @@ object OpenClawApiClient {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(imageFile.absolutePath, bounds)
         val sampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, MAX_IMAGE_SIDE)
+        Log.i(
+            TAG,
+            "optimizeImage source=${bounds.outWidth}x${bounds.outHeight} sampleSize=$sampleSize maxSide=$MAX_IMAGE_SIDE quality=$JPEG_QUALITY"
+        )
 
         val options = BitmapFactory.Options().apply {
             inSampleSize = sampleSize
@@ -181,6 +314,7 @@ object OpenClawApiClient {
         val output = ByteArrayOutputStream()
         bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, output)
         bitmap.recycle()
+        Log.i(TAG, "optimizeImage compressedBytes=${output.size()}")
         return output.toByteArray()
     }
 
@@ -212,11 +346,33 @@ object OpenClawApiClient {
         }
     }
 
+    private fun String.toJsonObjectOrNull(): JsonObject? {
+        val parsed = runCatching { Json.parseToJsonElement(this) }.getOrNull()
+        return parsed as? JsonObject
+    }
+
+    private fun JsonObject.stringValue(key: String): String? {
+        return (this[key] as? JsonPrimitive)?.contentOrNull
+    }
+
     private fun escapeJson(input: String) = input
         .replace("\\", "\\\\")
         .replace("\"", "\\\"")
         .replace("\n", "\\n")
         .replace("\r", "\\r")
+
+    private fun summarizeThrowable(error: Throwable?): String {
+        if (error == null) return "unknown"
+        val parts = mutableListOf<String>()
+        var current: Throwable? = error
+        var depth = 0
+        while (current != null && depth < 4) {
+            parts += "${current.javaClass.simpleName}: ${current.message ?: "<no-message>"}"
+            current = current.cause
+            depth++
+        }
+        return parts.joinToString(" | cause=")
+    }
 }
 
 

@@ -2,6 +2,7 @@ package com.watchdrift.ui
 
 import android.Manifest
 import android.os.Build
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,6 +41,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.ceil
+
+private const val SEND_SCREEN_TAG = "SendScreen"
 
 @Composable
 fun SendScreen(
@@ -137,13 +140,19 @@ fun SendScreen(
                                     "$sendSuccessText $imageIncludedText $parseLaterText"
                                 }
                             },
-                            onFailure = {
+                            onFailure = { error ->
+                                Log.e(
+                                    SEND_SCREEN_TAG,
+                                    "OpenClaw request failed: ${error.javaClass.simpleName}: ${error.message}",
+                                    error
+                                )
+                                val detailSuffix = " [${error.javaClass.simpleName}: ${error.message ?: "no-message"}]"
                                 when {
-                                    it is SocketTimeoutException -> sendTimeoutText
-                                    it is UnknownHostException -> sendDnsText
-                                    it is SocketException && it.message?.contains("connection abort", ignoreCase = true) == true -> sendConnectionAbortText
-                                    it.message?.startsWith("TLS_CERT_ERROR") == true -> sendTlsTemplate.format(it.message?.removePrefix("TLS_CERT_ERROR: "))
-                                    else -> "$sendErrorPrefix${it.localizedMessage ?: it.javaClass.simpleName}"
+                                    error is SocketTimeoutException -> sendTimeoutText + detailSuffix
+                                    error is UnknownHostException -> sendDnsText + detailSuffix
+                                    error is SocketException && error.message?.contains("connection abort", ignoreCase = true) == true -> sendConnectionAbortText + detailSuffix
+                                    error.message?.startsWith("TLS_CERT_ERROR") == true -> sendTlsTemplate.format(error.message?.removePrefix("TLS_CERT_ERROR: ")) + detailSuffix
+                                    else -> "$sendErrorPrefix${error.localizedMessage ?: error.javaClass.simpleName}" + detailSuffix
                                 }
                             }
                         )
