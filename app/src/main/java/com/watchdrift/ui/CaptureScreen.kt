@@ -34,9 +34,11 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -92,6 +94,10 @@ fun CaptureScreen(
     var camera by remember { mutableStateOf<Camera?>(null) }
     var availableCameras by remember { mutableStateOf<List<CameraOption>>(emptyList()) }
     var selectedCameraIndex by remember { mutableStateOf(0) }
+    var minZoomRatio by remember { mutableStateOf(1f) }
+    var maxZoomRatio by remember { mutableStateOf(1f) }
+    var zoomRatio by remember { mutableStateOf(1f) }
+    var boundCameraId by remember { mutableStateOf<String?>(null) }
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -147,6 +153,19 @@ fun CaptureScreen(
                         preview,
                         imageCapture
                     )
+                    val boundCamera = camera
+                    val currentCameraId = boundCamera?.cameraInfo?.let { info ->
+                        runCatching { Camera2CameraInfo.from(info).cameraId }.getOrNull()
+                    }
+                    val zoomState = boundCamera?.cameraInfo?.zoomState?.value
+                    val min = zoomState?.minZoomRatio ?: 1f
+                    val max = zoomState?.maxZoomRatio ?: 1f
+                    val cameraChanged = currentCameraId != null && currentCameraId != boundCameraId
+                    minZoomRatio = min
+                    maxZoomRatio = max
+                    zoomRatio = if (cameraChanged) min else zoomRatio.coerceIn(min, max)
+                    boundCameraId = currentCameraId
+                    boundCamera?.cameraControl?.setZoomRatio(zoomRatio)
                 }.onSuccess {
                     cameraReady = true
                     errorMessage = null
@@ -161,12 +180,19 @@ fun CaptureScreen(
             onDispose {
                 cameraReady = false
                 camera = null
+                boundCameraId = null
                 if (cameraProviderFuture.isDone) {
                     runCatching {
                         cameraProviderFuture.get().unbindAll()
                     }
                 }
             }
+        }
+    }
+
+    LaunchedEffect(camera, zoomRatio, cameraReady) {
+        if (cameraReady) {
+            camera?.cameraControl?.setZoomRatio(zoomRatio)
         }
     }
 
@@ -225,6 +251,35 @@ fun CaptureScreen(
                             label = { Text(option.label) }
                         )
                     }
+                }
+            }
+
+            if (cameraReady && maxZoomRatio - minZoomRatio > 0.01f) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.capture_zoom_label, zoomRatio),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Slider(
+                        value = zoomRatio,
+                        onValueChange = { value ->
+                            zoomRatio = value.coerceIn(minZoomRatio, maxZoomRatio)
+                        },
+                        valueRange = minZoomRatio..maxZoomRatio,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text(
+                        text = stringResource(
+                            R.string.capture_zoom_range,
+                            minZoomRatio,
+                            maxZoomRatio
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
 

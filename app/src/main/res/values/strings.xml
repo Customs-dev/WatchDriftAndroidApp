@@ -17,6 +17,8 @@
     <string name="capture_camera_loading">Inicializuji kameru…</string>
     <string name="capture_in_progress">Probíhá focení…</string>
     <string name="capture_error_prefix">Chyba při focení nebo čtení metadat:</string>
+    <string name="capture_zoom_label">Zoom: %1$.1fx</string>
+    <string name="capture_zoom_range">Rozsah: %1$.1fx - %2$.1fx</string>
     <string name="capture_whatsapp_notice">Pro API drift analýzu je rozhodující app timestamp, ne EXIF metadata obrázku.</string>
     <string name="capture_action_clear">Smazat snímek</string>
     <string name="capture_action_resend">Odeslat k analýze</string>
