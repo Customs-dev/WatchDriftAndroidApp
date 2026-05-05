@@ -63,8 +63,8 @@ class MainActivity : ComponentActivity() {
                 onCaptureSaved = captureSessionViewModel::saveCapture,
                 onCaptureCleared = captureSessionViewModel::clearCapture,
                 measurements = measurementHistoryViewModel.measurements,
-                onMeasurementAdded = measurementHistoryViewModel::addMeasurement,
-                onMeasurementsCleared = measurementHistoryViewModel::clearAll
+                onMeasurementsCleared = measurementHistoryViewModel::clearAll,
+                sendViewModel = measurementHistoryViewModel
             )
         }
     }
@@ -83,11 +83,10 @@ private fun WatchDriftApp(
     onCaptureSaved: (CaptureMetadata) -> Unit,
     onCaptureCleared: () -> Unit,
     measurements: List<MeasurementRecord>,
-    onMeasurementAdded: (DriftResult, String, CaptureMetadata?) -> Unit,
-    onMeasurementsCleared: () -> Unit
+    onMeasurementsCleared: () -> Unit,
+    sendViewModel: MeasurementHistoryViewModel
 ) {
     val navController = rememberNavController()
-    var lastApiRawResponse by rememberSaveable { mutableStateOf("") }
     val tabs = listOf(
         TabDestination(route = "capture", labelRes = R.string.tab_capture, descRes = R.string.tab_capture_desc, stepNumber = 1),
         TabDestination(route = "send", labelRes = R.string.tab_send, descRes = R.string.tab_send_desc, stepNumber = 2),
@@ -136,14 +135,13 @@ private fun WatchDriftApp(
             composable("send") {
                 SendScreen(
                     lastCaptureMetadata = lastCaptureMetadata,
-                    onMeasurementAdded = onMeasurementAdded,
-                    onApiRawResponse = { lastApiRawResponse = it }
+                    viewModel = sendViewModel
                 )
             }
             composable("result") {
                 ResultScreen(
                     lastCaptureMetadata = lastCaptureMetadata,
-                    initialRawText = lastApiRawResponse
+                    initialRawText = sendViewModel.rawApiResponse
                 )
             }
             composable("history") {
