@@ -45,24 +45,20 @@ fun ImageFilePreview(
             AndroidView(
                 factory = { context ->
                     VideoView(context).apply {
-                        tag = filePath
+                        tag = ""
                     }
                 },
                 update = { view ->
                     val currentPath = view.tag as? String
                     if (currentPath != filePath) {
                         view.stopPlayback()
-                        view.setVideoPath(filePath)
                         view.tag = filePath
-                    }
-                    view.setOnPreparedListener { mediaPlayer ->
-                        mediaPlayer.isLooping = true
-                        mediaPlayer.setVolume(0f, 0f)
-                        view.seekTo(0)
-                        view.start()
-                    }
-                    if (!view.isPlaying) {
-                        view.start()
+                        view.setVideoPath(filePath)
+                        view.setOnPreparedListener { mediaPlayer ->
+                            mediaPlayer.isLooping = true
+                            mediaPlayer.setVolume(0f, 0f)
+                            view.start()
+                        }
                     }
                 },
                 modifier = Modifier
