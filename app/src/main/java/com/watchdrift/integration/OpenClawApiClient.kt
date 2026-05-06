@@ -1,7 +1,5 @@
 package com.watchdrift.integration
 
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.util.Log
 import android.util.Base64
 import kotlinx.coroutines.Dispatchers
@@ -18,7 +16,6 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.InetAddress
 import java.net.SocketException
@@ -33,9 +30,6 @@ object OpenClawApiClient {
     private const val HOSTNAME = "home832.myds.me"
     private const val ENDPOINT = "https://$HOSTNAME/watch-drift"
     private const val API_KEY = "***REMOVED-API-KEY***"
-    // Reduced payload profile: smaller side + stronger JPEG compression.
-    private const val MAX_IMAGE_SIDE = 1024
-    private const val JPEG_QUALITY = 70
     private const val SUBMIT_ATTEMPTS = 2
     private const val RETRY_DELAY_MS = 2_000L
     private const val POLL_INTERVAL_MS = 4_000L
@@ -109,18 +103,18 @@ object OpenClawApiClient {
         return runCatching { ByteArray(4) { parts[it].trim().toInt().toByte() } }.getOrNull()
     }
 
-    suspend fun requestDrift(imageFile: File?, captureTime: String): Result<String> =
+    suspend fun requestDrift(videoFile: File?, captureTime: String): Result<String> =
         withContext(Dispatchers.IO) {
             var lastError: Throwable? = null
 
             Log.i(
                 TAG,
-                "requestDrift start captureTime=$captureTime fileExists=${imageFile?.exists() == true} fileBytes=${imageFile?.length() ?: -1L}"
+                "requestDrift start captureTime=$captureTime fileExists=${videoFile?.exists() == true} fileBytes=${videoFile?.length() ?: -1L}"
             )
 
             repeat(SUBMIT_ATTEMPTS) { index ->
                 Log.i(TAG, "submit attempt ${index + 1}/$SUBMIT_ATTEMPTS")
-                val attempt = runCatching { submitAndPoll(captureTime, imageFile) }
+                val attempt = runCatching { submitAndPoll(captureTime, videoFile) }
 
                 if (attempt.isSuccess) {
                     Log.i(TAG, "request successful on submit attempt ${index + 1}")
@@ -137,8 +131,8 @@ object OpenClawApiClient {
             Result.failure(normalizeError(lastError))
         }
 
-    private suspend fun submitAndPoll(captureTime: String, imageFile: File?): String {
-        val submit = executeSubmitRequest(captureTime, imageFile)
+    private suspend fun submitAndPoll(captureTime: String, videoFile: File?): String {
+        val submit = executeSubmitRequest(captureTime, videoFile)
         val normalizedStatus = submit.status.lowercase()
 
         if (normalizedStatus == "done") {
@@ -165,11 +159,11 @@ object OpenClawApiClient {
         val error: String?
     )
 
-    private fun executeSubmitRequest(captureTime: String, imageFile: File?): SubmitResponse {
-        val bodyString = buildRequestBody(captureTime, imageFile)
+    private fun executeSubmitRequest(captureTime: String, videoFile: File?): SubmitResponse {
+        val bodyString = buildRequestBody(captureTime, videoFile)
         Log.i(
             TAG,
-            "executeSubmitRequest bodyChars=${bodyString.length} hasImage=${imageFile?.exists() == true} endpoint=$ENDPOINT"
+            "executeSubmitRequest bodyChars=${bodyString.length} hasVideo=${videoFile?.exists() == true} endpoint=$ENDPOINT"
         )
         val request = Request.Builder()
             .url(ENDPOINT)
@@ -282,48 +276,15 @@ object OpenClawApiClient {
         else -> error ?: IllegalStateException("OpenClaw request failed")
     }
 
-    private fun buildRequestBody(captureTime: String, imageFile: File?): String {
+    private fun buildRequestBody(captureTime: String, videoFile: File?): String {
         val escapedTime = escapeJson(captureTime)
-        val imagePart = if (imageFile != null && imageFile.exists()) {
-            val optimized = readOptimizedJpegBytes(imageFile)
-            val base64 = Base64.encodeToString(optimized, Base64.NO_WRAP)
-            ",\"imageFile\":\"${escapeJson(base64)}\""
+        val videoPart = if (videoFile != null && videoFile.exists()) {
+            val base64 = Base64.encodeToString(videoFile.readBytes(), Base64.NO_WRAP)
+            ",\"videoFile\":\"${escapeJson(base64)}\""
         } else {
             ""
         }
-        return "{\"captureTime\":\"$escapedTime\"$imagePart}"
-    }
-
-    private fun readOptimizedJpegBytes(imageFile: File): ByteArray {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(imageFile.absolutePath, bounds)
-        val sampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, MAX_IMAGE_SIDE)
-        Log.i(
-            TAG,
-            "optimizeImage source=${bounds.outWidth}x${bounds.outHeight} sampleSize=$sampleSize maxSide=$MAX_IMAGE_SIDE quality=$JPEG_QUALITY"
-        )
-
-        val options = BitmapFactory.Options().apply {
-            inSampleSize = sampleSize
-            inPreferredConfig = Bitmap.Config.ARGB_8888
-        }
-
-        val bitmap = BitmapFactory.decodeFile(imageFile.absolutePath, options)
-            ?: return imageFile.readBytes()
-
-        val output = ByteArrayOutputStream()
-        bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, output)
-        bitmap.recycle()
-        Log.i(TAG, "optimizeImage compressedBytes=${output.size()}")
-        return output.toByteArray()
-    }
-
-    private fun calculateInSampleSize(width: Int, height: Int, maxSide: Int): Int {
-        var sample = 1
-        var w = width
-        var h = height
-        while (w > maxSide || h > maxSide) { sample *= 2; w /= 2; h /= 2 }
-        return sample.coerceAtLeast(1)
+        return "{\"captureTime\":\"$escapedTime\"$videoPart}"
     }
 
     private fun extractBestText(raw: String): String {

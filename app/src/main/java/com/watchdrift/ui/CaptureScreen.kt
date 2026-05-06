@@ -4,7 +4,8 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.hardware.camera2.CameraCharacteristics
-import android.media.MediaActionSound
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.camera2.interop.Camera2CameraInfo
@@ -13,16 +14,20 @@ import androidx.camera.core.Camera
 import androidx.camera.core.CameraInfo
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.FocusMeteringAction
-import androidx.camera.core.ImageCapture
-import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.video.FileOutputOptions
+import androidx.camera.video.Quality
+import androidx.camera.video.QualitySelector
+import androidx.camera.video.Recorder
+import androidx.camera.video.Recording
+import androidx.camera.video.VideoCapture
+import androidx.camera.video.VideoRecordEvent
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -53,11 +58,15 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.core.content.ContextCompat
 import com.watchdrift.R
 import com.watchdrift.domain.CaptureMetadata
+import com.watchdrift.domain.TimestampSource
 import com.watchdrift.integration.CaptureFileHelper
-import com.watchdrift.integration.ExifHelper
 import java.io.File
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+
+private const val RECORDING_DURATION_MS = 2_000L
 
 @Composable
 fun CaptureScreen(
@@ -78,18 +87,18 @@ fun CaptureScreen(
             scaleType = PreviewView.ScaleType.FILL_CENTER
         }
     }
-    val imageCapture = remember {
-        ImageCapture.Builder()
-            .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+    val videoCapture = remember {
+        val recorder = Recorder.Builder()
+            .setQualitySelector(QualitySelector.from(Quality.SD))
             .build()
+        VideoCapture.withOutput(recorder)
     }
-    val cameraExecutor = remember { Executors.newSingleThreadExecutor() }
-    val shutterSound = remember { MediaActionSound().also { it.load(MediaActionSound.SHUTTER_CLICK) } }
     var hasPermission by remember {
         mutableStateOf(isCameraPermissionGranted(context))
     }
     var cameraReady by remember { mutableStateOf(false) }
     var isCapturing by remember { mutableStateOf(false) }
+    var activeRecording by remember { mutableStateOf<Recording?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var camera by remember { mutableStateOf<Camera?>(null) }
     var availableCameras by remember { mutableStateOf<List<CameraOption>>(emptyList()) }
@@ -106,17 +115,7 @@ fun CaptureScreen(
         errorMessage = if (granted) null else permissionDeniedMessage
     }
 
-    DisposableEffect(cameraExecutor) {
-        onDispose {
-            cameraExecutor.shutdown()
-        }
-    }
-
-    DisposableEffect(shutterSound) {
-        onDispose { shutterSound.release() }
-    }
-
-    DisposableEffect(hasPermission, lifecycleOwner, previewView, imageCapture, selectedCameraIndex) {
+    DisposableEffect(hasPermission, lifecycleOwner, previewView, videoCapture, selectedCameraIndex) {
         if (!hasPermission) {
             onDispose { }
         } else {
@@ -151,7 +150,7 @@ fun CaptureScreen(
                         lifecycleOwner,
                         selector,
                         preview,
-                        imageCapture
+                        videoCapture
                     )
                     val boundCamera = camera
                     val currentCameraId = boundCamera?.cameraInfo?.let { info ->
@@ -180,6 +179,9 @@ fun CaptureScreen(
             onDispose {
                 cameraReady = false
                 camera = null
+                activeRecording?.stop()
+                activeRecording = null
+                isCapturing = false
                 boundCameraId = null
                 if (cameraProviderFuture.isDone) {
                     runCatching {
@@ -290,20 +292,27 @@ fun CaptureScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            // Vyfotit button first, THEN preview of last photo below
+            // Nahraje kratke video a captureTime nastavi na konec zaznamu (last frame).
             Button(
                 onClick = {
-                    takePhoto(
+                    startVideoCapture(
                         context = context,
-                        imageCapture = imageCapture,
-                        cameraExecutor = cameraExecutor,
-                        shutterSound = shutterSound,
+                        videoCapture = videoCapture,
                         onCaptureStarted = {
                             isCapturing = true
                             errorMessage = null
                         },
+                        onRecordingCreated = { recording ->
+                            activeRecording = recording
+                            Handler(Looper.getMainLooper()).postDelayed(
+                                { activeRecording?.stop() },
+                                RECORDING_DURATION_MS
+                            )
+                        },
                         onCaptureFinished = { result ->
                             isCapturing = false
+                            activeRecording?.close()
+                            activeRecording = null
                             result.onSuccess {
                                 onCaptureSaved(it)
                             }.onFailure { throwable ->
@@ -312,7 +321,7 @@ fun CaptureScreen(
                         }
                     )
                 },
-                enabled = cameraReady && !isCapturing,
+                enabled = cameraReady && !isCapturing && activeRecording == null,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
@@ -384,21 +393,10 @@ private fun CaptureMetadataCard(metadata: CaptureMetadata) {
             MetadataLine(stringResource(R.string.capture_metadata_app_timestamp), metadata.createdAtEpochMillis.toString())
             MetadataLine(stringResource(R.string.capture_metadata_app_timestamp_iso), metadata.createdAtIsoUtc)
             MetadataLine(stringResource(R.string.capture_metadata_timezone), metadata.timezoneId)
+            MetadataLine(stringResource(R.string.capture_metadata_media_type), metadata.mediaType)
             MetadataLine(
-                stringResource(R.string.capture_metadata_exif_original),
-                metadata.exifDateTimeOriginal ?: stringResource(R.string.capture_metadata_not_available)
-            )
-            MetadataLine(
-                stringResource(R.string.capture_metadata_exif_datetime),
-                metadata.exifDateTime ?: stringResource(R.string.capture_metadata_not_available)
-            )
-            MetadataLine(
-                stringResource(R.string.capture_metadata_exif_timestamp),
-                metadata.exifTimestampEpochMillis?.toString() ?: stringResource(R.string.capture_metadata_not_available)
-            )
-            MetadataLine(
-                stringResource(R.string.capture_metadata_orientation),
-                metadata.orientation?.toString() ?: stringResource(R.string.capture_metadata_not_available)
+                stringResource(R.string.capture_metadata_duration),
+                metadata.durationMillis?.toString() ?: stringResource(R.string.capture_metadata_not_available)
             )
             MetadataLine(
                 stringResource(R.string.capture_metadata_source),
@@ -452,40 +450,56 @@ private fun isCameraPermissionGranted(context: Context): Boolean {
     ) == PackageManager.PERMISSION_GRANTED
 }
 
-private fun takePhoto(
+private fun startVideoCapture(
     context: Context,
-    imageCapture: ImageCapture,
-    cameraExecutor: ExecutorService,
-    shutterSound: MediaActionSound,
+    videoCapture: VideoCapture<Recorder>,
     onCaptureStarted: () -> Unit,
+    onRecordingCreated: (Recording) -> Unit,
     onCaptureFinished: (Result<CaptureMetadata>) -> Unit
 ) {
-    val captureTimeMillis = System.currentTimeMillis()
-    val outputFile = CaptureFileHelper.createImageFile(context, captureTimeMillis)
-    val outputOptions = ImageCapture.OutputFileOptions.Builder(outputFile).build()
+    val outputFile = CaptureFileHelper.createVideoFile(context, System.currentTimeMillis())
+    val outputOptions = FileOutputOptions.Builder(outputFile).build()
+    val mainExecutor = ContextCompat.getMainExecutor(context)
 
     onCaptureStarted()
-    shutterSound.play(MediaActionSound.SHUTTER_CLICK)
-    imageCapture.takePicture(
-        outputOptions,
-        cameraExecutor,
-        object : ImageCapture.OnImageSavedCallback {
-            override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
-                val result = runCatching {
-                    ExifHelper.writeCaptureTimestamp(outputFile, captureTimeMillis).getOrThrow()
-                    ExifHelper.readCaptureMetadata(outputFile, captureTimeMillis).getOrThrow()
-                }
-
-                ContextCompat.getMainExecutor(context).execute {
+    val recording = videoCapture.output
+        .prepareRecording(context, outputOptions)
+        .start(mainExecutor) { event ->
+            when (event) {
+                is VideoRecordEvent.Finalize -> {
+                    val result = if (event.hasError()) {
+                        Result.failure(IllegalStateException("VIDEO_CAPTURE_ERROR_${event.error}"))
+                    } else {
+                        val captureTimeMillis = System.currentTimeMillis()
+                        val durationMillis = event.recordingStats.recordedDurationNanos / 1_000_000L
+                        Result.success(
+                            CaptureMetadata(
+                                filePath = outputFile.absolutePath,
+                                createdAtEpochMillis = captureTimeMillis,
+                                createdAtIsoUtc = isoUtc(captureTimeMillis),
+                                timezoneId = TimeZone.getDefault().id,
+                                exifDateTimeOriginal = null,
+                                exifDateTime = null,
+                                exifTimestampEpochMillis = null,
+                                orientation = null,
+                                sourceOfTruth = TimestampSource.APP_METADATA,
+                                mediaType = "video/mp4",
+                                durationMillis = durationMillis
+                            )
+                        )
+                    }
                     onCaptureFinished(result)
                 }
-            }
-
-            override fun onError(exception: ImageCaptureException) {
-                ContextCompat.getMainExecutor(context).execute {
-                    onCaptureFinished(Result.failure(exception))
-                }
+                else -> Unit
             }
         }
-    )
+
+    onRecordingCreated(recording)
+}
+
+private fun isoUtc(epochMillis: Long): String {
+    return SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
+        timeZone = TimeZone.getTimeZone("UTC")
+        isLenient = false
+    }.format(Date(epochMillis))
 }

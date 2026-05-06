@@ -49,8 +49,8 @@ class MeasurementHistoryViewModel(application: Application) : AndroidViewModel(a
     fun sendForAnalysis(lastCaptureMetadata: CaptureMetadata?) {
         if (isSending || lastCaptureMetadata == null) return
 
-        val imageFile = File(lastCaptureMetadata.filePath)
-        if (!imageFile.exists()) {
+        val videoFile = File(lastCaptureMetadata.filePath)
+        if (!videoFile.exists()) {
             sendStatus = appContext.getString(R.string.send_missing_file)
             return
         }
@@ -74,11 +74,11 @@ class MeasurementHistoryViewModel(application: Application) : AndroidViewModel(a
             sendStatus = sendingText
             parsedSummary = null
 
-            val estimatedBase64Bytes = ceil((imageFile.length() / 3.0) * 4.0).toLong()
+            val estimatedBase64Bytes = ceil((videoFile.length() / 3.0) * 4.0).toLong()
             val estimatedBase64Kb = (estimatedBase64Bytes / 1024L).coerceAtLeast(1L)
             val imageIncludedText = imageIncludedTemplate.format(estimatedBase64Kb)
 
-            sendStatus = OpenClawApiClient.requestDrift(imageFile, captureTime).fold(
+            sendStatus = OpenClawApiClient.requestDrift(videoFile, captureTime).fold(
                 onSuccess = { response ->
                     rawApiResponse = response
 
@@ -149,11 +149,7 @@ class MeasurementHistoryViewModel(application: Application) : AndroidViewModel(a
     }
 
     private fun formatCaptureTime(metadata: CaptureMetadata): String {
-        val exif = metadata.exifDateTimeOriginal ?: metadata.exifDateTime
-        if (exif != null && exif.length >= 19) {
-            // EXIF format: "2026:04:10 09:15:32" -> "2026-04-10T09:15:32"
-            return exif.substring(0, 10).replace(':', '-') + "T" + exif.substring(11, 19)
-        }
+        // For video flow, use app timestamp from recording finalize (= last frame time).
         val sdf = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US)
         return sdf.format(Date(metadata.createdAtEpochMillis))
     }

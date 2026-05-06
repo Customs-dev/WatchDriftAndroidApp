@@ -53,7 +53,7 @@ fun SendScreen(
         if (lastCaptureMetadata == null) {
             Text(text = stringResource(R.string.send_missing_capture))
         } else {
-            val imageFile = File(lastCaptureMetadata.filePath)
+            val videoFile = File(lastCaptureMetadata.filePath)
             val captureTime = formatCaptureTime(lastCaptureMetadata)
 
             ImageFilePreview(
@@ -82,12 +82,12 @@ fun SendScreen(
                     }
                     viewModel.sendForAnalysis(lastCaptureMetadata)
                 },
-                enabled = imageFile.exists() && !viewModel.isSending
+                enabled = videoFile.exists() && !viewModel.isSending
             ) {
                 Text(if (viewModel.isSending) stringResource(R.string.send_action_sending) else stringResource(R.string.send_action))
             }
 
-            if (!imageFile.exists()) {
+            if (!videoFile.exists()) {
                 Text(text = stringResource(R.string.send_missing_file), color = MaterialTheme.colorScheme.error)
             }
 
@@ -117,11 +117,6 @@ fun SendScreen(
 }
 
 private fun formatCaptureTime(metadata: CaptureMetadata): String {
-    val exif = metadata.exifDateTimeOriginal ?: metadata.exifDateTime
-    if (exif != null && exif.length >= 19) {
-        // EXIF format: "2026:04:10 09:15:32" -> "2026-04-10T09:15:32"
-        return exif.substring(0, 10).replace(':', '-') + "T" + exif.substring(11, 19)
-    }
     val sdf = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US)
     return sdf.format(Date(metadata.createdAtEpochMillis))
 }

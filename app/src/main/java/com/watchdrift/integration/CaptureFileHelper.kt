@@ -4,15 +4,15 @@ import android.content.Context
 import java.io.File
 
 object CaptureFileHelper {
-    fun createImageFile(context: Context, captureTimeMillis: Long): File {
-        val imagesDirectory = File(context.filesDir, "images").apply {
+    fun createVideoFile(context: Context, captureTimeMillis: Long): File {
+        val videosDirectory = File(context.filesDir, "videos").apply {
             mkdirs()
         }
-        var candidate = File(imagesDirectory, "watch_drift_${captureTimeMillis}.jpg")
+        var candidate = File(videosDirectory, "watch_drift_${captureTimeMillis}.mp4")
         var suffix = 1
 
         while (candidate.exists()) {
-            candidate = File(imagesDirectory, "watch_drift_${captureTimeMillis}_$suffix.jpg")
+            candidate = File(videosDirectory, "watch_drift_${captureTimeMillis}_$suffix.mp4")
             suffix += 1
         }
 

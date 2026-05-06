@@ -20,5 +20,7 @@ data class CaptureMetadata(
     val exifDateTime: String?,
     val exifTimestampEpochMillis: Long?,
     val orientation: Int?,
-    val sourceOfTruth: TimestampSource
+    val sourceOfTruth: TimestampSource,
+    val mediaType: String = "image/jpeg",
+    val durationMillis: Long? = null
 )
