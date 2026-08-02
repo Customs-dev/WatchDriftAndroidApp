@@ -20,6 +20,14 @@ android {
         }
     }
 
+    val localProperties = Properties()
+    val localPropertiesFile = rootProject.file("local.properties")
+    if (localPropertiesFile.exists()) {
+        localPropertiesFile.inputStream().use { input ->
+            localProperties.load(input)
+        }
+    }
+
     defaultConfig {
         applicationId = "com.watchdrift"
         minSdk = 26
@@ -28,6 +36,12 @@ android {
         versionName = "0.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        buildConfigField(
+            "String",
+            "OPENCLAW_API_KEY",
+            "\"${localProperties.getProperty("openclaw.apiKey", "")}\""
+        )
     }
 
     signingConfigs {
@@ -65,6 +79,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     composeOptions {

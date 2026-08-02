@@ -2,6 +2,7 @@ package com.watchdrift.integration
 
 import android.util.Log
 import android.util.Base64
+import com.watchdrift.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -29,7 +30,7 @@ object OpenClawApiClient {
     private const val TAG = "OpenClawApiClient"
     private const val HOSTNAME = "home832.myds.me"
     private const val ENDPOINT = "https://$HOSTNAME/watch-drift"
-    private const val API_KEY = "***REMOVED-API-KEY***"
+    private val API_KEY = BuildConfig.OPENCLAW_API_KEY
     private const val SUBMIT_ATTEMPTS = 2
     private const val RETRY_DELAY_MS = 2_000L
     private const val POLL_INTERVAL_MS = 4_000L
