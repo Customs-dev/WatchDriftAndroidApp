@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Hlavni tema aktivity po splash screenu. UI kresli Compose (WatchDriftTheme). -->
+    <style name="Theme.WatchDrift" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_background_light</item>
+    </style>
+
+    <!-- Startovaci tema se splash screenem (androidx.core:core-splashscreen). -->
+    <style name="Theme.WatchDrift.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.WatchDrift</item>
+    </style>
+</resources>

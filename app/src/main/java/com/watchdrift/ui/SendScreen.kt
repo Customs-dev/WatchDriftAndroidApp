@@ -4,13 +4,25 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +35,7 @@ import androidx.core.content.ContextCompat
 import com.watchdrift.R
 import com.watchdrift.MeasurementHistoryViewModel
 import com.watchdrift.domain.CaptureMetadata
+import com.watchdrift.ui.theme.extended
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -84,7 +97,29 @@ fun SendScreen(
                 },
                 enabled = videoFile.exists() && !viewModel.isSending
             ) {
+                if (viewModel.isSending) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = LocalContentColor.current
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
                 Text(if (viewModel.isSending) stringResource(R.string.send_action_sending) else stringResource(R.string.send_action))
+            }
+
+            AnimatedVisibility(visible = viewModel.isSending) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    Text(
+                        text = stringResource(R.string.send_status_sending),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
 
             if (!videoFile.exists()) {
@@ -105,13 +140,30 @@ fun SendScreen(
                 }
             }
 
-            viewModel.parsedSummary?.let {
-                Text(text = it)
+            viewModel.parsedSummary?.let { summary ->
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            tint = MaterialTheme.extended.positive
+                        )
+                        Text(text = summary, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
             }
-        }
-
-        viewModel.sendStatus?.let {
-            Text(text = it)
         }
     }
 }

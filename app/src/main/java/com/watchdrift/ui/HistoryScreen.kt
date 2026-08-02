@@ -28,12 +28,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.watchdrift.R
 import com.watchdrift.domain.MeasurementRecord
+import com.watchdrift.ui.theme.extended
 import kotlin.math.abs
 import kotlin.math.max
 import java.text.SimpleDateFormat
@@ -143,9 +143,9 @@ private fun MiniTrendCard(measurements: List<MeasurementRecord>) {
                     val ratio = abs(record.deltaSeconds).toFloat() / maxAbsolute.toFloat()
                     val height = (18 + (ratio * 54)).dp
                     val color = when {
-                        record.deltaSeconds > 0 -> Color(0xFFD1495B)
-                        record.deltaSeconds < 0 -> Color(0xFF2A9D8F)
-                        else -> Color(0xFF6C757D)
+                        record.deltaSeconds > 0 -> MaterialTheme.extended.negative
+                        record.deltaSeconds < 0 -> MaterialTheme.extended.positive
+                        else -> MaterialTheme.extended.neutral
                     }
 
                     Column(
@@ -179,9 +179,9 @@ private fun MiniTrendCard(measurements: List<MeasurementRecord>) {
 @Composable
 private fun TrendBadge(state: TrendState) {
     val (label, color) = when (state) {
-        TrendState.IMPROVING -> stringResource(R.string.history_trend_badge_improving) to Color(0xFF2A9D8F)
-        TrendState.WORSENING -> stringResource(R.string.history_trend_badge_worsening) to Color(0xFFD1495B)
-        TrendState.STABLE -> stringResource(R.string.history_trend_badge_stable) to Color(0xFF6C757D)
+        TrendState.IMPROVING -> stringResource(R.string.history_trend_badge_improving) to MaterialTheme.extended.positive
+        TrendState.WORSENING -> stringResource(R.string.history_trend_badge_worsening) to MaterialTheme.extended.negative
+        TrendState.STABLE -> stringResource(R.string.history_trend_badge_stable) to MaterialTheme.extended.neutral
     }
 
     Surface(
